@@ -3,8 +3,9 @@
 import * as React from "react";
 import { format, formatDistanceToNow } from "date-fns";
 import type { MonitoredRoute, ErrorReport, ErrorType } from "@/lib/types";
-import { getMockRoutes } from "@/lib/data";
+import { getMockErrorReportsForRoutes } from "@/lib/data";
 import { getErrorSummary } from "@/app/actions";
+import { extractRoutes } from "@/ai/flows/extract-routes-flow";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +37,7 @@ export default function HomePage() {
   const [summary, setSummary] = React.useState<string | null>(null);
   const { toast } = useToast();
 
-  const handleStartMonitoring = (e: React.FormEvent) => {
+  const handleStartMonitoring = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!baseUrl) {
       toast({
@@ -49,14 +50,26 @@ export default function HomePage() {
     
     setIsLoading(true);
     setIsStarted(true);
-    setTimeout(() => {
-      setRoutes(getMockRoutes());
-      setIsLoading(false);
-      toast({
+    setRoutes([]);
+
+    try {
+      const { routes: extractedRoutes } = await extractRoutes({ baseUrl });
+      const monitoredRoutes = getMockErrorReportsForRoutes(extractedRoutes);
+      setRoutes(monitoredRoutes);
+       toast({
         title: "Monitoring Started",
-        description: `Now monitoring all routes for ${baseUrl}.`,
+        description: `Now monitoring all discovered routes for ${baseUrl}.`,
       });
-    }, 1500);
+    } catch(e) {
+        toast({
+            variant: 'destructive',
+            title: 'Failed to Fetch Routes',
+            description: 'Could not fetch routes from the provided URL. Please check the URL and try again.',
+        });
+        setIsStarted(false);
+    } finally {
+        setIsLoading(false);
+    }
   };
   
   const handleViewReport = (report: ErrorReport) => {
@@ -188,7 +201,7 @@ export default function HomePage() {
                     ) : (
                       <TableRow>
                         <TableCell colSpan={4} className="text-center h-24 text-muted-foreground">
-                          No routes are being monitored yet.
+                          No routes found at the provided URL.
                         </TableCell>
                       </TableRow>
                     )}

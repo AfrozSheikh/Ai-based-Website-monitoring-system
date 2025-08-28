@@ -1,5 +1,6 @@
 import type { MonitoredRoute, ErrorReport } from './types';
 import { subMinutes, formatISO } from 'date-fns';
+import { v4 as uuidv4 } from 'uuid';
 
 const genericPageHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -77,57 +78,31 @@ const errorReports: Record<string, ErrorReport> = {
   }
 };
 
-export const getMockRoutes = (): MonitoredRoute[] => [
-  {
-    id: "route-1",
-    path: "/",
-    status: "OK",
-    lastChecked: formatISO(subMinutes(new Date(), 1)),
-  },
-  {
-    id: "route-2",
-    path: "/about",
-    status: "OK",
-    lastChecked: formatISO(subMinutes(new Date(), 1)),
-  },
-  {
-    id: "route-3",
-    path: "/blog/post-123",
-    status: "ERROR",
-    lastChecked: formatISO(subMinutes(new Date(), 2)),
-    report: errorReports["/blog/post-123"],
-  },
-  {
-    id: "route-4",
-    path: "/contact",
-    status: "OK",
-    lastChecked: formatISO(subMinutes(new Date(), 3)),
-  },
-  {
-    id: "route-5",
-    path: "/admin/dashboard",
-    status: "ERROR",
-    lastChecked: formatISO(subMinutes(new Date(), 5)),
-    report: errorReports["/admin/dashboard"],
-  },
-  {
-    id: "route-6",
-    path: "/checkout",
-    status: "ERROR",
-    lastChecked: formatISO(subMinutes(new Date(), 15)),
-    report: errorReports["/checkout"],
-  },
-  {
-    id: "route-7",
-    path: "/products/heavy-image-gallery",
-    status: "ERROR",
-    lastChecked: formatISO(subMinutes(new Date(), 25)),
-    report: errorReports["/products/heavy-image-gallery"],
-  },
-  {
-    id: "route-8",
-    path: "/pricing",
-    status: "MONITORING",
-    lastChecked: formatISO(new Date()),
-  },
-];
+const possibleErrors = Object.values(errorReports);
+
+export const getMockErrorReportsForRoutes = (paths: string[]): MonitoredRoute[] => {
+    let errorIndex = 0;
+
+    return paths.map((path, index) => {
+        // Assign errors to a subset of routes to make it look more realistic
+        if (index > 0 && index % 3 === 0 && errorIndex < possibleErrors.length) {
+            const report = possibleErrors[errorIndex++];
+            return {
+                id: uuidv4(),
+                path: path,
+                status: 'ERROR',
+                lastChecked: report.timestamp,
+                report: {...report, id: uuidv4() },
+            };
+        }
+
+        const status = Math.random() > 0.2 ? 'OK' : 'MONITORING';
+
+        return {
+            id: uuidv4(),
+            path: path,
+            status: status,
+            lastChecked: formatISO(subMinutes(new Date(), Math.floor(Math.random() * 5))),
+        }
+    });
+}
